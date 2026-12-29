@@ -1,0 +1,81 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evangelho do Dia</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#12245a">
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#fff6e0;color:#12245a}
+header{background:#12245a;color:#ffc928;padding:18px}h1{margin:0;font-size:24px}
+main{max-width:520px;margin:auto;padding:16px;display:grid;gap:12px}
+textarea,input,select{box-sizing:border-box;width:100%;font:inherit;padding:10px;border:2px solid #12245a;border-radius:10px;background:#fff;color:#12245a}
+button{min-height:48px;border:0;border-radius:12px;background:#ffc928;color:#12245a;font:700 16px system-ui}
+canvas{width:100%;border-radius:14px}label{font-weight:700}
+</style></head><body><header><h1>Evangelho do Dia</h1><div id="estado" role="status">Buscando…</div></header><main>
+<label>Referência<input id="ref"></label>
+<label>Evangelho<textarea id="texto" rows="6"></textarea></label>
+<label>Frase em destaque<textarea id="frase" rows="3"></textarea></label>
+<label>Mensagem<select id="tema"></select></label>
+<button id="gerar">Gerar imagem com IA para esta tela</button>
+<label>Imagem de fundo (da sua galeria)<input type="file" id="foto" accept="image/*"></label>
+<label>Tela do status<select id="tela"><option value="0">1. Chamada</option><option value="1">2. Palavra</option><option value="2">3. Oração</option></select></label>
+<canvas id="c" width="1080" height="1920" aria-label="Prévia da imagem"></canvas>
+<button id="baixar">Baixar imagem</button><button id="enviar">Compartilhar no Instagram</button>
+<button id="video">Criar vídeo (15 segundos)</button>
+<video id="previa" controls playsinline hidden style="width:100%"></video>
+<button id="enviarVideo" hidden>Compartilhar ou baixar vídeo</button>
+<div id="musica"></div>
+<button data-c="legenda">Copiar legenda</button>
+<textarea id="saida" rows="6" aria-label="Texto copiado"></textarea>
+</main><script>
+const $=id=>document.getElementById(id);
+const T={'Confiança':['Confie, mesmo quando é difícil','Senhor, ensina-me a confiar em Ti.','Maria de Nazaré (Pe. Zezinho)'],
+'Esperança':['Deus cumpre o que promete','Senhor, renova a minha esperança.','Um Certo Galileu (Pe. Zezinho)'],
+'Paz':['Jesus é a nossa paz','Senhor, faz de mim instrumento da tua paz.','Oração de São Francisco'],
+'Conversão':['Hoje é dia de recomeçar','Senhor, transforma o meu coração.','Noites Traiçoeiras'],
+'Família':['Leve sua família até Deus','Senhor, abençoa a minha casa.','Oração pela Família (Pe. Zezinho)']};
+for(const n in T)$('tema').add(new Option(n));
+const imgs=[];let zoom=1;
+function quebrar(x,s,max){const l=[''];for(const p of s.split(/\s+/)){const t=(l.at(-1)+' '+p).trim();if(x.measureText(t).width>max&&l.at(-1))l.push(p);else l[l.length-1]=t}return l}
+function desenhar(){
+ const x=$('c').getContext('2d'),[gancho,oracao,musica]=T[$('tema').value],i=+$('tela').value;
+ x.fillStyle='#12245a';x.fillRect(0,0,1080,1920);
+ const img=imgs[i]||imgs.find(Boolean);
+ if(img){const s=Math.max(1080/img.width,1920/img.height)*zoom;x.drawImage(img,(1080-img.width*s)/2,(1920-img.height*s)/2,img.width*s,img.height*s);x.fillStyle='rgba(10,18,50,.35)';x.fillRect(0,0,1080,1920)}
+ const s=[gancho,'“'+($('frase').value||'…')+'”',oracao][i];
+ let f=92,l;do{x.font='800 '+f+'px system-ui';l=quebrar(x,s,900);f-=4}while(l.length*f*1.25>760&&f>30);
+ const h=l.length*f*1.25+90,y=1500-h;
+ x.fillStyle='rgba(18,36,90,.88)';x.fillRect(40,y,1000,h);
+ x.textAlign='center';x.fillStyle='#fff';l.forEach((t,n)=>x.fillText(t,540,y+75+(n+.4)*f*1.25));
+ x.fillStyle='#ffc928';x.font='700 46px system-ui';x.fillText(i==2?'Digite AMÉM':'Evangelho do dia: '+$('ref').value,540,1590);
+ x.fillStyle='#fff';x.fillText('@evangelho.dia',540,1670);
+ $('musica').textContent='Música sugerida: '+musica;
+}
+function escolher(){const f=($('texto').value.match(/[^.!?]+[.!?]+["”]?/g)||[]).map(s=>s.trim()).filter(s=>s.length>30&&s.length<180);$('frase').value=f[Math.floor(f.length*.6)]||'';desenhar()}
+function prompt_(){const [g,o]=T[$('tema').value];return `${g} 🙏\nEvangelho do dia (${$('ref').value})\n${o}\nFonte: Canção Nova\n#evangelhododia #liturgiadiaria #catolicos`}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{$('saida').value=prompt_();try{await navigator.clipboard.writeText($('saida').value);$('estado').textContent='Copiado'}catch{$('saida').select();$('estado').textContent='Selecione e copie o texto abaixo'}});
+const arquivo=()=>new Promise(r=>$('c').toBlob(b=>r(new File([b],'evangelho-'+(+$('tela').value+1)+'.png',{type:'image/png'})),'image/png'));
+function salvar(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+$('baixar').onclick=async()=>salvar(await arquivo());
+$('enviar').onclick=async()=>{const f=await arquivo();if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else salvar(f)};
+$('foto').onchange=e=>{usar(URL.createObjectURL(e.target.files[0]))};
+function usar(src){const t=+$('tela').value,i=new Image();i.onload=()=>{imgs[t]=i;desenhar()};i.src=src}
+$('gerar').onclick=async()=>{
+ const senha=prompt('Senha do aplicativo');if(!senha)return;
+ const cena=['Holy family or main characters arriving, establishing scene','The key moment of the passage','A person praying with hope, warm light'][+$('tela').value];
+ $('gerar').disabled=true;$('estado').textContent='Gerando imagem…';
+ try{const r=await fetch('/api/imagem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,prompt:`Catholic comic book illustration, warm colors, reverent, biblical clothing, centered composition, no text, no letters. ${cena}. Gospel passage in Portuguese: ${$('texto').value.slice(0,900)}`})});
+  const d=await r.json();if(!r.ok)throw new Error(d.erro);usar('data:image/jpeg;base64,'+d.imagem);$('estado').textContent='Imagem pronta. Confira antes de postar.'}
+ catch(e){$('estado').textContent=e.message}
+ $('gerar').disabled=false};
+let filme=null;
+$('video').onclick=()=>{
+ if(!window.MediaRecorder||!$('c').captureStream){$('estado').textContent='Este navegador não grava vídeo';return}
+ const tipo=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),antes=$('tela').value,partes=[];
+ const g=new MediaRecorder($('c').captureStream(30),{mimeType:tipo,videoBitsPerSecond:6e6});
+ g.ondataavailable=e=>partes.push(e.data);
+ g.onstop=()=>{filme=new File(partes,'evangelho.'+(tipo.includes('mp4')?'mp4':'webm'),{type:tipo});$('previa').src=URL.createObjectURL(filme);$('previa').hidden=$('enviarVideo').hidden=false;$('tela').value=antes;zoom=1;desenhar();$('video').disabled=false;$('estado').textContent='Vídeo pronto'};
+ $('video').disabled=true;$('estado').textContent='Gravando, deixe a tela aberta…';
+ const ini=performance.now();g.start();
+ const id=setInterval(()=>{const t=(performance.now()-ini)/1000;if(t>=15){clearInterval(id);g.stop();return}$('tela').value=Math.floor(t/5);zoom=1+(t%5)*.015;desenhar()},33)};
+$('enviarVideo').onclick=()=>{if(navigator.canShare?.({files:[filme]}))navigator.share({files:[filme]}).catch(()=>{});else salvar(filme)};
+$('texto').onchange=escolher;['ref','frase','tema','tela'].forEach(id=>$(id).oninput=desenhar);
+fetch('/api/evangelho').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{$('ref').value=d.ref;$('texto').value=d.texto;$('estado').textContent='Evangelho de hoje carregado';escolher()}).catch(()=>{$('estado').textContent='Não consegui buscar. Cole o texto abaixo.';desenhar()});
+desenhar();
+</script></body></html>
