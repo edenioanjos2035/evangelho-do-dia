@@ -57,12 +57,14 @@ $('enviar').onclick=async()=>{const f=await arquivo();if(navigator.canShare?.({f
 $('foto').onchange=e=>{usar(URL.createObjectURL(e.target.files[0]))};
 function usar(src){const t=+$('tela').value,i=new Image();i.onload=()=>{imgs[t]=i;desenhar()};i.src=src}
 $('gerar').onclick=async()=>{
- const senha=prompt('Senha do aplicativo');if(!senha)return;
+ let senha='';try{senha=localStorage.getItem('senha')||''}catch{}
+ if(!senha)senha=(prompt('Senha do aplicativo (só desta vez)')||'').trim();if(!senha)return;
  const cena=['Holy family or main characters arriving, establishing scene','The key moment of the passage','A person praying with hope, warm light'][+$('tela').value];
  $('gerar').disabled=true;$('estado').textContent='Gerando imagem…';
  try{const r=await fetch('/api/imagem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha,prompt:`Catholic comic book illustration, warm colors, reverent, biblical clothing, centered composition, no text, no letters. ${cena}. Gospel passage in Portuguese: ${$('texto').value.slice(0,900)}`})});
-  const d=await r.json();if(!r.ok)throw new Error(d.erro);usar('data:image/jpeg;base64,'+d.imagem);$('estado').textContent='Imagem pronta. Confira antes de postar.'}
- catch(e){$('estado').textContent=e.message}
+  const d=await r.json().catch(()=>({}));if(r.status==401)try{localStorage.removeItem('senha')}catch{}
+  if(!r.ok)throw new Error((d.erro||'Falha no servidor')+' (código '+r.status+')');try{localStorage.setItem('senha',senha)}catch{}usar('data:image/jpeg;base64,'+d.imagem);$('estado').textContent='Imagem pronta. Confira antes de postar.'}
+ catch(e){$('estado').textContent=e.message;alert('Imagem não gerada: '+e.message)}
  $('gerar').disabled=false};
 let filme=null;
 $('video').onclick=()=>{
